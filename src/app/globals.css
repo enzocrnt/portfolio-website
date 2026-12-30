@@ -1,0 +1,80 @@
+@import "tailwindcss";
+
+@theme {
+  --font-serif: var(--font-garamond), "EB Garamond", Georgia, serif;
+  --color-cave: #07080c;
+  --color-ink: #f1f0ea;
+  --color-soft: #dcdeda;
+  --color-mid: #ccd2d5;
+  --color-lamp: #f3e6c4;
+  --color-gold: #ffd479;
+  --ease-out-strong: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out-strong: cubic-bezier(0.77, 0, 0.175, 1);
+  /* The side column for the zipline needs more room than Tailwind's md. */
+  --breakpoint-desk: 821px;
+}
+
+/* A section is lit once Bracken has reached its lamp. */
+@custom-variant lit (&:is([data-lit="true"] *));
+
+@layer base {
+  html {
+    background: var(--color-cave);
+    scroll-behavior: smooth;
+  }
+  body {
+    overflow-x: clip;
+    color: var(--color-ink);
+    font-family: var(--font-serif);
+    font-size: 19px;
+    line-height: 1.45;
+  }
+  h1,
+  h2,
+  h3 {
+    letter-spacing: -0.01em;
+    line-height: 1.05;
+    text-wrap: balance;
+  }
+  p {
+    text-wrap: pretty;
+  }
+  ::selection {
+    background: var(--color-ink);
+    color: var(--color-cave);
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-ink);
+    outline-offset: 4px;
+    border-radius: 3px;
+  }
+  @media (width >= 821px) {
+    body {
+      font-size: 22px;
+    }
+  }
+}
+
+/* Lines that draw themselves: pathLength is 1 on every path. */
+@utility draw-line {
+  fill: none;
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+}
+
+/* Fades only the edges of the photo into the cave. */
+@utility photo-shade {
+  box-shadow: inset 0 0 44px 2px #0a1322b3;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+  }
+}
