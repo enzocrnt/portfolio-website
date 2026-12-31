@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
+import { cursorStyles } from "@/lib/cursor";
 import "./globals.css";
 
 const garamond = localFont({
@@ -22,6 +23,9 @@ export const viewport: Viewport = { themeColor: "#07080c", colorScheme: "dark" }
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className={garamond.variable}>
+      <head>
+        <style dangerouslySetInnerHTML={{ __html: cursorStyles }} />
+      </head>
       <body>{children}</body>
     </html>
   );
