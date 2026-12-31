@@ -1,15 +1,17 @@
 import { seededRandom } from "../random";
+import type { Sound } from "../sound";
 import { biomes, type BiomeName, type Particle, type Prop } from "./biomes";
 import { rigBracken } from "./bracken";
 import { clamp, glow, mix, rgba, TAU, type Rgb } from "./draw";
 import { brackenScale, measureLine, STANDING_HEIGHT, type Line } from "./line";
 import { drawProp } from "./props";
-import { drawTiled, paintRuins, paintWall, TILE } from "./walls";
+import { drawTiled, paintRuins, paintWall, TILE, type Ledge } from "./walls";
 
 type Elements = {
   canvas: HTMLCanvasElement;
   main: HTMLElement;
   bracken: SVGSVGElement;
+  sound: Sound;
 };
 
 type Placed = { kind: Prop; biome: number; right: boolean; x: number; y: number; size: number; phase: number };
@@ -36,7 +38,7 @@ const DETAIL = [
 const SLOW_FRAME = 22;
 
 /** Runs the cave until `destroy` is called. Nothing here goes through React renders. */
-export function startCave({ canvas, main, bracken }: Elements) {
+export function startCave({ canvas, main, bracken, sound }: Elements) {
   const context = canvas.getContext("2d");
   const sections = [...main.querySelectorAll<HTMLElement>("[data-biome]")];
   const photo = main.querySelector<HTMLElement>("[data-photo]");
@@ -44,7 +46,8 @@ export function startCave({ canvas, main, bracken }: Elements) {
 
   const g = context;
   const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const places = sections.map((section) => biomes[section.dataset.biome as BiomeName]);
+  const names = sections.map((section) => section.dataset.biome as BiomeName);
+  const places = names.map((name) => biomes[name]);
   const poseBracken = rigBracken(bracken);
   const listeners = new AbortController();
   const { signal } = listeners;
@@ -64,7 +67,7 @@ export function startCave({ canvas, main, bracken }: Elements) {
   let centers: number[] = [];
   let lampLight: number[] = [];
 
-  let walls: { image: HTMLCanvasElement; alpha: number; speed: number }[] = [];
+  let walls: { image: HTMLCanvasElement; ledges: Ledge[]; alpha: number; speed: number }[] = [];
   let ruins: HTMLCanvasElement;
   let props: Placed[] = [];
   let motes: Mote[] = [];
@@ -86,6 +89,7 @@ export function startCave({ canvas, main, bracken }: Elements) {
   let looseScroll = 0;
   /** 0 is free, 1 is back on the line. */
   let attached = 1;
+  let landed = false;
   let glide = 0;
   let grab: { x: number; y: number } | null = null;
   const grip = bracken.querySelector<SVGElement>('[data-part="grip"]')!;
@@ -121,9 +125,9 @@ export function startCave({ canvas, main, bracken }: Elements) {
     const k = phone ? 0.55 : 1;
     const sharp = Math.min(1, density);
     walls = [
-      { image: paintWall(W, W * 0.25 * k, W * 0.1 * k, 1, 0.9 * k, sharp), alpha: 0.3, speed: 0.22 },
-      { image: paintWall(W, W * 0.16 * k, W * 0.085 * k, 2, 1.15 * k, sharp), alpha: 0.5, speed: 0.42 },
-      { image: paintWall(W, W * 0.065 * k, W * 0.05 * k, 3, 1.1 * k, sharp), alpha: 0.94, speed: 0.9 },
+      { ...paintWall(W, W * 0.25 * k, W * 0.1 * k, 1, 0.9 * k, sharp), alpha: 0.3, speed: 0.22 },
+      { ...paintWall(W, W * 0.16 * k, W * 0.085 * k, 2, 1.15 * k, sharp), alpha: 0.5, speed: 0.42 },
+      { ...paintWall(W, W * 0.065 * k, W * 0.05 * k, 3, 1.1 * k, sharp), alpha: 0.94, speed: 0.9 },
     ];
     ruins = paintRuins(W, k, sharp);
   }
@@ -149,13 +153,18 @@ export function startCave({ canvas, main, bracken }: Elements) {
   function furnish() {
     const k = phone ? 0.55 : 1;
     const random = seededRandom(5);
-    vines = Array.from({ length: phone ? 6 : 14 }, (_, i) => ({
-      x: i % 2 ? W - random() * W * 0.17 : random() * W * 0.17,
-      y: random() * TILE,
-      length: 120 + random() * 260,
-      phase: random() * 9,
-      leaves: 3 + Math.floor(random() * 4),
-    }));
+    /* Vines grow from under the nearest ledges, taking turns between the left and right wall. */
+    const { ledges } = walls[2];
+    vines = Array.from({ length: phone ? 6 : 14 }, (_, i) => {
+      const ledge = ledges[(i * 7) % ledges.length];
+      return {
+        x: ledge.x + ledge.reach * (0.4 + random() * 0.45),
+        y: ledge.y + 4,
+        length: 120 + random() * 260,
+        phase: random() * 9,
+        leaves: 3 + Math.floor(random() * 4),
+      };
+    });
     motes = Array.from({ length: phone ? 34 : 84 }, () => ({
       x: random() * W,
       y: random() * H,
@@ -197,7 +206,7 @@ export function startCave({ canvas, main, bracken }: Elements) {
     Object.assign(float, { x: spot.x, y: spot.y, homeX: spot.x, homeY: spot.y, speedX: 0, speedY: 0 });
   }
 
-  /** Drifts slowly around his spot, or follows the pointer while he is held. */
+  /** Drifts slowly around his spot, or follows the pointer while he is held. Paused, he stays put. */
   function floatAround(time: number, dt: number) {
     const scale = brackenScale(W);
     const reach = phone ? 0.45 : 1;
@@ -209,8 +218,9 @@ export function startCave({ canvas, main, bracken }: Elements) {
     }
     float.homeX = insideX(float.homeX);
     float.homeY = insideY(float.homeY);
-    const wanderX = grab ? 0 : (Math.sin(time * 0.33) * 62 + Math.sin(time * 0.57 + 1) * 22) * reach;
-    const wanderY = grab ? 0 : (Math.sin(time * 0.43 + 2) * 40 + Math.sin(time * 0.71) * 14) * reach;
+    const calm = grab || !running;
+    const wanderX = calm ? 0 : (Math.sin(time * 0.33) * 62 + Math.sin(time * 0.57 + 1) * 22) * reach;
+    const wanderY = calm ? 0 : (Math.sin(time * 0.43 + 2) * 40 + Math.sin(time * 0.71) * 14) * reach;
     const pull = 1 - Math.exp(-dt * (grab ? 14 : 1.5));
     const moveX = (insideX(float.homeX + wanderX) - float.x) * pull;
     const moveY = (insideY(float.homeY + wanderY) - float.y) * pull;
@@ -236,7 +246,10 @@ export function startCave({ canvas, main, bracken }: Elements) {
       grab = null;
     }
     if (loose) floatAround(time, dt);
-    else attached = Math.min(1, attached + dt / 0.8);
+    else if (attached < 1) {
+      attached = Math.min(1, attached + dt / 0.8);
+      if (attached === 1) sound.attach();
+    }
     glide += (Number(loose) - glide) * (1 - Math.exp(-dt * 7));
     if (glide < 0.002) glide = 0;
     /* The pull starts softly, gets stronger, then settles, like a magnet. */
@@ -270,6 +283,10 @@ export function startCave({ canvas, main, bracken }: Elements) {
     speedX = speedX * 0.8 + ((x - previousX) / dt) * 0.2;
     previousX = x;
     const hang = clamp((line.bottom - height) / 60);
+    if (landed ? hang > 0.9 : hang < 0.15) {
+      landed = !landed;
+      if (landed && !first && !still) sound.lookBack();
+    }
     const scale = brackenScale(W);
     const drop = main.offsetHeight + groundAt(x - 38 * scale) - (onLine.y + STANDING_HEIGHT * scale) + 3;
     poseBracken(
@@ -288,7 +305,10 @@ export function startCave({ canvas, main, bracken }: Elements) {
     for (let i = 0; i < line.stops.length; i++) {
       const lit = i === 0 || height >= line.stops[i].y - 4;
       const value = String(lit);
-      if (line.stops[i].section.dataset.lit !== value) line.stops[i].section.dataset.lit = value;
+      if (line.stops[i].section.dataset.lit !== value) {
+        line.stops[i].section.dataset.lit = value;
+        if (lit && !first && !still) sound.lamp(i);
+      }
       lampLight[i] = still ? Number(lit) : lampLight[i] + (Number(lit) - lampLight[i]) * Math.min(1, dt * 4);
     }
     return { x, y, middle: y + STANDING_HEIGHT * scale * 0.7, length: onLine.length };
@@ -337,12 +357,12 @@ export function startCave({ canvas, main, bracken }: Elements) {
   function drawVines(scroll: number, time: number, light: Rgb) {
     g.lineWidth = 3;
     for (const v of vines) {
-      const y = ((((v.y - scroll * 0.9) % TILE) + TILE) % TILE) - 420;
+      const y = ((((v.y + 420 - scroll * walls[2].speed) % TILE) + TILE) % TILE) - 420;
       if (y > H) continue;
       const bend = Math.sin(time * 0.7 + v.phase) * 16;
       g.strokeStyle = "#07090d";
       g.beginPath();
-      g.moveTo(v.x, y - 30);
+      g.moveTo(v.x, y);
       g.quadraticCurveTo(v.x + bend * 0.3, y + v.length * 0.5, v.x + bend, y + v.length);
       g.stroke();
       for (let k = 1; k <= v.leaves; k++) {
@@ -531,6 +551,8 @@ export function startCave({ canvas, main, bracken }: Elements) {
     const a = Math.min(places.length - 2, Math.floor(zone));
     const air = mix(places[a].air, places[a + 1].air, zone - a);
     const light = mix(places[a].light, places[a + 1].light, zone - a);
+    const riding = !still && attached === 1 && !landed;
+    sound.frame({ from: names[a], to: names[a + 1], blend: zone - a }, riding ? Math.hypot(speedX, speedY) : 0);
     const moved = scroll - previousScroll;
     wind += (moved - wind) * 0.1;
     previousScroll = scroll;
@@ -604,6 +626,7 @@ export function startCave({ canvas, main, bracken }: Elements) {
         if (!loose) letGo(scrollY);
         Object.assign(pointer, { x: e.clientX, y: e.clientY });
         grab = { x: e.clientX - float.x, y: e.clientY - float.y };
+        sound.pickUp();
       },
       { signal },
     );
@@ -614,7 +637,15 @@ export function startCave({ canvas, main, bracken }: Elements) {
       float.homeX = float.x + float.speedX * 0.3;
       float.homeY = float.y + float.speedY * 0.3;
     };
-    grip.addEventListener("click", () => !loose && letGo(scrollY), { signal });
+    grip.addEventListener(
+      "click",
+      () => {
+        if (loose) return;
+        letGo(scrollY);
+        sound.pickUp();
+      },
+      { signal },
+    );
     /* Pointer capture can drop out during a fast drag, so follow the pointer over the whole page. */
     addEventListener("pointerup", release, { signal });
     addEventListener("pointercancel", release, { signal });
@@ -627,9 +658,12 @@ export function startCave({ canvas, main, bracken }: Elements) {
   return {
     setRunning(value: boolean) {
       running = value && !still;
+      /* Stop right here instead of finishing the drift. */
+      if (!running) Object.assign(float, { homeX: float.x, homeY: float.y });
     },
     destroy() {
       cancelAnimationFrame(frame);
+      sound.stopRide();
       observer.disconnect();
       listeners.abort();
     },

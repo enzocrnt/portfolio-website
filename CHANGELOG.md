@@ -13,9 +13,11 @@ What visitors notice in each version of the portfolio.
 
 ### Added
 
+- Sound: a different background for each section, a zipline that zips as you scroll, lamps that ring, and soft taps on links and buttons. It starts at your first click, and turning it off is remembered.
 - Five projects: Reroll, offload, Mealzy, Scrapbook and TanDEM.
 - Experience, skills, a resume to download, and contact links.
-- A button to pause the background.
+- A button to pause the background and Bracken.
+- A custom mouse cursor that changes over links and buttons.
 - A still background for visitors who prefer reduced motion.
 - A lighter background that switches on by itself when a browser draws slowly.
 

@@ -13,9 +13,13 @@ function prerender(width: number, density: number, paint: (g: Ctx) => void) {
   });
 }
 
-/** Both cave walls with ledges, stalactites and grass. */
+/** A ledge sticking out of the wall. `x` is where it leaves the rock, and `reach` is negative when it points left. */
+export type Ledge = { x: number; y: number; reach: number };
+
+/** Both cave walls with ledges, stalactites and grass, and where the ledges are. */
 export function paintWall(width: number, base: number, sway: number, seed: number, size: number, density: number) {
-  return prerender(width, density, (g) => {
+  const ledges: Ledge[] = [];
+  const image = prerender(width, density, (g) => {
     const random = seededRandom(seed);
     const phases = Array.from({ length: 14 }, () => random() * TAU);
     const edge = (y: number, side: number) => {
@@ -37,6 +41,7 @@ export function paintWall(width: number, base: number, sway: number, seed: numbe
         const y = 140 + (i * (TILE - 240)) / 6 + random() * 110;
         const length = (50 + random() * 150) * size;
         const from = edge(y, side) - 24;
+        ledges.push({ x: x(from), y, reach: side ? -length : length });
         g.beginPath();
         g.moveTo(x(from), y - 9);
         g.lineTo(x(from + length), y - 3);
@@ -65,6 +70,7 @@ export function paintWall(width: number, base: number, sway: number, seed: numbe
       }
     }
   });
+  return { image, ledges };
 }
 
 /** Broken pillars and arches, far away in the middle. */

@@ -36,7 +36,7 @@ export const projects: Project[] = [
     detail: "Suggesting a new set went from 597 ms to 1.2 ms in a test with 20,000 files.",
     madeWith: "Python, SQLite, Selenium, JavaScript",
     links: [
-      { label: "Try the demo", href: "https://enzocrnt.github.io/reroll/demo/" },
+      { label: "Visit the website", href: "https://reroll-site.vercel.app/" },
       { label: "Code", href: "https://github.com/enzocrnt/reroll" },
     ],
     images: [{ src: "/images/reroll.jpg", width: 1440, height: 960, alt: "Reroll suggesting a set of photos for one month" }],
@@ -50,10 +50,10 @@ export const projects: Project[] = [
       "It can also upload a shoot to Google Drive, with access only to the files it creates. More than 100 automated tests run on Windows, macOS and Linux.",
     madeWith: "Python, Google Drive API, OAuth 2.0, JavaScript",
     links: [
-      { label: "Try the demo", href: "https://enzocrnt.github.io/offload/demo/" },
+      { label: "Visit the website", href: "https://enzocrnt.github.io/offload/" },
       { label: "Code", href: "https://github.com/enzocrnt/offload" },
     ],
-    images: [{ src: "/images/offload.jpg", width: 1582, height: 1066, alt: "offload showing that an SD card is safe to format" }],
+    images: [{ src: "/images/offload-dashboard.jpg", width: 1568, height: 1026, alt: "offload showing that an SD card is safe to format" }],
   },
   {
     name: "Mealzy",
