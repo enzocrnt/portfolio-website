@@ -18,6 +18,7 @@ What visitors notice in each version of the portfolio.
 - Experience, skills, a resume to download, and contact links.
 - A button to pause the background and Bracken.
 - A custom mouse cursor that changes over links and buttons.
+- A white horned mask as the tab and phone icon, and a tab title that says it is a portfolio.
 - A still background for visitors who prefer reduced motion.
 - A lighter background that switches on by itself when a browser draws slowly.
 

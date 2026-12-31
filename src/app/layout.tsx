@@ -13,7 +13,7 @@ const garamond = localFont({
 });
 
 export const metadata: Metadata = {
-  title: "Enzo Carnate",
+  title: "Enzo Carnate | Portfolio",
   description:
     "Portfolio of Enzo Carnate, an Information Technology student at the University of Santo Tomas specializing in Network and Security.",
 };
