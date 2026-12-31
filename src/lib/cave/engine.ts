@@ -5,7 +5,7 @@ import { rigBracken } from "./bracken";
 import { clamp, glow, mix, rgba, TAU, type Rgb } from "./draw";
 import { brackenScale, measureLine, STANDING_HEIGHT, type Line } from "./line";
 import { drawProp } from "./props";
-import { drawTiled, paintRuins, paintWall, TILE } from "./walls";
+import { drawTiled, paintRuins, paintWall, TILE, type Ledge } from "./walls";
 
 type Elements = {
   canvas: HTMLCanvasElement;
@@ -67,7 +67,7 @@ export function startCave({ canvas, main, bracken, sound }: Elements) {
   let centers: number[] = [];
   let lampLight: number[] = [];
 
-  let walls: { image: HTMLCanvasElement; alpha: number; speed: number }[] = [];
+  let walls: { image: HTMLCanvasElement; ledges: Ledge[]; alpha: number; speed: number }[] = [];
   let ruins: HTMLCanvasElement;
   let props: Placed[] = [];
   let motes: Mote[] = [];
@@ -125,9 +125,9 @@ export function startCave({ canvas, main, bracken, sound }: Elements) {
     const k = phone ? 0.55 : 1;
     const sharp = Math.min(1, density);
     walls = [
-      { image: paintWall(W, W * 0.25 * k, W * 0.1 * k, 1, 0.9 * k, sharp), alpha: 0.3, speed: 0.22 },
-      { image: paintWall(W, W * 0.16 * k, W * 0.085 * k, 2, 1.15 * k, sharp), alpha: 0.5, speed: 0.42 },
-      { image: paintWall(W, W * 0.065 * k, W * 0.05 * k, 3, 1.1 * k, sharp), alpha: 0.94, speed: 0.9 },
+      { ...paintWall(W, W * 0.25 * k, W * 0.1 * k, 1, 0.9 * k, sharp), alpha: 0.3, speed: 0.22 },
+      { ...paintWall(W, W * 0.16 * k, W * 0.085 * k, 2, 1.15 * k, sharp), alpha: 0.5, speed: 0.42 },
+      { ...paintWall(W, W * 0.065 * k, W * 0.05 * k, 3, 1.1 * k, sharp), alpha: 0.94, speed: 0.9 },
     ];
     ruins = paintRuins(W, k, sharp);
   }
@@ -153,13 +153,18 @@ export function startCave({ canvas, main, bracken, sound }: Elements) {
   function furnish() {
     const k = phone ? 0.55 : 1;
     const random = seededRandom(5);
-    vines = Array.from({ length: phone ? 6 : 14 }, (_, i) => ({
-      x: i % 2 ? W - random() * W * 0.17 : random() * W * 0.17,
-      y: random() * TILE,
-      length: 120 + random() * 260,
-      phase: random() * 9,
-      leaves: 3 + Math.floor(random() * 4),
-    }));
+    /* Vines grow from under the nearest ledges, taking turns between the left and right wall. */
+    const { ledges } = walls[2];
+    vines = Array.from({ length: phone ? 6 : 14 }, (_, i) => {
+      const ledge = ledges[(i * 7) % ledges.length];
+      return {
+        x: ledge.x + ledge.reach * (0.4 + random() * 0.45),
+        y: ledge.y + 4,
+        length: 120 + random() * 260,
+        phase: random() * 9,
+        leaves: 3 + Math.floor(random() * 4),
+      };
+    });
     motes = Array.from({ length: phone ? 34 : 84 }, () => ({
       x: random() * W,
       y: random() * H,
@@ -352,12 +357,12 @@ export function startCave({ canvas, main, bracken, sound }: Elements) {
   function drawVines(scroll: number, time: number, light: Rgb) {
     g.lineWidth = 3;
     for (const v of vines) {
-      const y = ((((v.y - scroll * 0.9) % TILE) + TILE) % TILE) - 420;
+      const y = ((((v.y + 420 - scroll * walls[2].speed) % TILE) + TILE) % TILE) - 420;
       if (y > H) continue;
       const bend = Math.sin(time * 0.7 + v.phase) * 16;
       g.strokeStyle = "#07090d";
       g.beginPath();
-      g.moveTo(v.x, y - 30);
+      g.moveTo(v.x, y);
       g.quadraticCurveTo(v.x + bend * 0.3, y + v.length * 0.5, v.x + bend, y + v.length);
       g.stroke();
       for (let k = 1; k <= v.leaves; k++) {
